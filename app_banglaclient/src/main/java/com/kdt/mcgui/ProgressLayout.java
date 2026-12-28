@@ -169,7 +169,7 @@ public class ProgressLayout extends ConstraintLayout implements View.OnClickList
         @Override
         public void onProgressUpdated(int progress, int resid, Object... va) {
             post(()-> {
-                textView.setProgress(progress);
+                android.animation.ObjectAnimator.ofInt(textView, "progress", progress).setDuration(300).start();
                 if(resid != -1) textView.setText(getContext().getString(resid, va));
                 else if(va.length > 0 && va[0] != null)textView.setText((String)va[0]);
                 else textView.setText("");

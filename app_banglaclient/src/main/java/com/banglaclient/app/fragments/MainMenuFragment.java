@@ -47,7 +47,8 @@ import java.util.concurrent.Executors;
 public class MainMenuFragment extends Fragment {
     public static final String TAG = "MainMenuFragment";
     private static final String[] TABS = {"Home", "Profiles", "Browse", "Accounts", "Style", "Settings"};
-    private static final int BG = 0xFF090A0E, CARD = 0x80141620, LINE = 0x99353949,
+    private static final int BG = 0xFF090A0E;
+    private static int CARD = 0x80141620, LINE = 0x99353949,
             WHITE = 0xFFF4F4F6, GREY = 0xFF9A9CA8;
     private static final ExecutorService IO = Executors.newFixedThreadPool(4);
     private static final LruCache<String, Bitmap> ICONS = new LruCache<>(60);
@@ -72,6 +73,11 @@ public class MainMenuFragment extends Fragment {
 
     @Override
     public void onViewCreated(@NonNull View view, @Nullable Bundle state) {
+        boolean light = BcStyle.light();
+        CARD = light ? 0xB3FFFFFF : 0x80141620;
+        LINE = light ? 0xCCD5D8E2 : 0x99353949;
+        WHITE = light ? 0xFF14151A : 0xFFF4F4F6;
+        GREY = light ? 0xFF50535F : 0xFF9A9CA8;
         LinearLayout root = (LinearLayout) view;
         root.removeAllViews();
         LinearLayout bar = row();
@@ -273,7 +279,7 @@ public class MainMenuFragment extends Fragment {
         }
         card.addView(art, new android.widget.FrameLayout.LayoutParams(-1, -1));
 
-        TextView label = text(name(i) + "\n" + i.versionId + "   ▶", 12, WHITE);
+        TextView label = text(name(i) + "\n" + i.versionId + "   ▶", 12, 0xFFFFFFFF);
         label.setPadding(dp(8), dp(4), dp(8), dp(4));
         label.setBackgroundColor(0xB3101218);
         label.setMaxLines(2);
@@ -454,6 +460,7 @@ public class MainMenuFragment extends Fragment {
             filters.addView(chip(k == 3 ? "Modpacks" : BcContent.KIND_NAMES[k], k == sKind, () -> {
                 sKind = kind;
                 BcContent.category = "";
+                mPicked.clear();
                 show(2);
             }));
         }
@@ -484,6 +491,25 @@ public class MainMenuFragment extends Fragment {
             cats.addView(chip("⇅ " + sortNames[at], false, () -> {
                 BcContent.sort = sorts[(at + 1) % 4];
                 show(2);
+            }));
+            String[] sides = {"", "client_side", "server_side"};
+            String[] sideNames = {"Client or server", "Client", "Server"};
+            int s = java.util.Arrays.asList(sides).indexOf(BcContent.side);
+            cats.addView(chip(sideNames[s], s > 0, () -> {
+                BcContent.side = sides[(s + 1) % 3];
+                show(2);
+            }));
+            boolean grid = BcStyle.prefs().getBoolean("bc_grid", false);
+            cats.addView(chip(grid ? "▦ Grid" : "☰ List", false, () -> {
+                BcStyle.prefs().edit().putBoolean("bc_grid", !grid).apply();
+                show(2);
+            }));
+            if (sKind != 3) cats.addView(chip("Install selected", true, () -> {
+                if (mPicked.isEmpty()) toast("Tick the boxes first");
+                else {
+                    mBatch = true;
+                    pickInstance(mPicked.values().iterator().next(), false, getString(R.string.curseforge_api_key).trim(), sKind);
+                }
             }));
             String[] all = sKind == 0 ? new String[]{"", "optimization", "utility", "adventure", "decoration", "library", "worldgen", "technology", "magic", "mobs"}
                     : new String[]{""};
@@ -530,7 +556,20 @@ public class MainMenuFragment extends Fragment {
                     if (serial != mSearchSerial || !isAdded()) return;
                     list.removeAllViews();
                     if (found.isEmpty()) list.addView(text("No results", 13, GREY));
-                    for (BcContent.Project p : found) list.addView(projectRow(p, curse, key, kind));
+                    LinearLayout line = null;
+                    int n = 0;
+                    boolean grid = BcStyle.prefs().getBoolean("bc_grid", false);
+                    for (BcContent.Project p : found) {
+                        View item = projectRow(p, curse, key, kind);
+                        if (grid) {
+                            if (n % 2 == 0) list.addView(line = row());
+                            LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, -2, 1);
+                            half.setMargins(dp(3), dp(3), dp(3), dp(3));
+                            line.addView(item, half);
+                        } else list.addView(item);
+                        if (n < 8) BcAnim.enter(item, BcAnim.FROM_RIGHT, 40L * n);
+                        n++;
+                    }
                 });
             } catch (Exception e) {
                 Tools.runOnUiThread(() -> {
@@ -553,6 +592,15 @@ public class MainMenuFragment extends Fragment {
                 return null;
             }
         });
+        if (!curse && kind != 3) {
+            android.widget.CheckBox tick = new android.widget.CheckBox(getContext());
+            tick.setChecked(mPicked.containsKey(p.id));
+            tick.setOnCheckedChangeListener((b, on) -> {
+                if (on) mPicked.put(p.id, p);
+                else mPicked.remove(p.id);
+            });
+            card.addView(tick);
+        }
         card.addView(icon, new LinearLayout.LayoutParams(dp(42), dp(42)));
         LinearLayout labels = column();
         labels.setPadding(dp(10), 0, dp(8), 0);
@@ -564,10 +612,16 @@ public class MainMenuFragment extends Fragment {
         card.addView(text(p.downloads >= 1000000 ? String.format(java.util.Locale.US, "%.1fM  ", p.downloads / 1e6) : p.downloads / 1000 + "K  ", 11, GREY));
         card.addView(button("⤓  Install", CARD, WHITE, () -> {
             if (kind == 3) modpack(p, curse, key);
-            else pickInstance(p, curse, key, kind);
+            else {
+                mBatch = false;
+                pickInstance(p, curse, key, kind);
+            }
         }));
         return card;
     }
+
+    private final java.util.LinkedHashMap<String, BcContent.Project> mPicked = new java.util.LinkedHashMap<>();
+    private boolean mBatch;
 
     private void pickInstance(BcContent.Project p, boolean curse, String key, int kind) {
         try {
@@ -790,7 +844,7 @@ public class MainMenuFragment extends Fragment {
         LinearLayout side = column();
         side.setBackground(BcStyle.panel(c, false));
         side.setPadding(dp(6), dp(6), dp(6), dp(6));
-        String[] names = {"⚙  Appearance", "⏻  Launch", "◔  Performance", "▭  Display", "▤  Storage"};
+        String[] names = {"Appearance", "Launch", "Performance", "Display", "Storage"};
         for (int n = 0; n < names.length; n++) {
             final int at = n;
             TextView item = chip(names[n], n == sSection, () -> {
@@ -798,6 +852,10 @@ public class MainMenuFragment extends Fragment {
                 show(5);
             });
             item.setGravity(Gravity.START);
+            int[] icons = {R.drawable.bc_set_look, R.drawable.bc_set_launch, R.drawable.bc_set_speed, R.drawable.bc_set_display, R.drawable.bc_set_storage};
+            item.setCompoundDrawablesWithIntrinsicBounds(icons[n], 0, 0, 0);
+            item.setCompoundDrawablePadding(dp(8));
+            item.getCompoundDrawables()[0].mutate().setTint(n == sSection ? BcStyle.accent() : GREY);
             if (n == sSection) item.setTextColor(BcStyle.accent());
             side.addView(item, new LinearLayout.LayoutParams(-1, -2));
         }
@@ -821,6 +879,16 @@ public class MainMenuFragment extends Fragment {
         body.addView(scroll, new LinearLayout.LayoutParams(-1, 0, 1));
         if (sSection == 0) {
             page.addView(option("Background, cursor and colors", "Wallpaper, pointer, glass and accent", "Open", () -> show(4)));
+            boolean light = BcStyle.light();
+            page.addView(option("Color theme", "Dark or light glass", light ? "Light" : "Dark", () -> {
+                BcStyle.prefs().edit().putBoolean("bc_light", !light).apply();
+                restyle();
+            }));
+            boolean bangla = BcStyle.prefs().getBoolean("bc_bangla", false);
+            page.addView(option("Language", "Main menus and buttons", bangla ? "বাংলা" : "English", () -> {
+                BcStyle.prefs().edit().putBoolean("bc_bangla", !bangla).apply();
+                restyle();
+            }));
             boolean square = BcStyle.radius() == 0;
             page.addView(option("Interface shape", "BanglaGlass corners or square Minecraft corners", square ? "Minecraft" : "BanglaGlass", () -> {
                 BcStyle.prefs().edit().putInt("bc_radius", square ? 22 : 0).apply();
@@ -846,6 +914,12 @@ public class MainMenuFragment extends Fragment {
         }
         split.addView(body, new LinearLayout.LayoutParams(0, -1, 1));
         mContent.addView(split, new LinearLayout.LayoutParams(-1, -1));
+    }
+
+    private void restyle() {
+        ((LauncherActivity) requireActivity()).refreshBackground();
+        onViewCreated(requireView(), null);
+        show(5);
     }
 
     private void advanced() {
@@ -1035,6 +1109,7 @@ public class MainMenuFragment extends Fragment {
         body.addView(size);
         AlertDialog window = dialog("Downloading " + p.title).setView(body).setCancelable(false).create();
         window.show();
+        List<BcContent.Project> queue = mBatch ? new ArrayList<>(mPicked.values()) : java.util.Collections.singletonList(p);
         BcContent.progress = (name, done, total) -> Tools.runOnUiThread(() -> {
             file.setText(name);
             size.setText(total > 0 ? String.format(Locale.US, "%.2f / %.2f MB", done / 1048576f, total / 1048576f)
@@ -1048,7 +1123,8 @@ public class MainMenuFragment extends Fragment {
         IO.execute(() -> {
             String message = p.title + " installed";
             try {
-                BcContent.install(curse, key, kind, p, target, mc);
+                for (BcContent.Project q : queue) BcContent.install(curse, key, kind, q, target, mc);
+                if (queue.size() > 1) message = queue.size() + " items installed";
             } catch (Exception e) {
                 message = e.getMessage();
             }
@@ -1120,6 +1196,10 @@ public class MainMenuFragment extends Fragment {
 
     private TextView text(String s, int sp, int color) {
         TextView t = new TextView(getContext());
+        if (BcStyle.prefs().getBoolean("bc_bangla", false)) {
+            String[][] bn = {{"Home","হোম"},{"Profiles","প্রোফাইল"},{"Browse","ব্রাউজ"},{"Accounts","অ্যাকাউন্ট"},{"Style","স্টাইল"},{"Settings","সেটিংস"},{"More","আরও"},{"Mods","মড"},{"Tools","টুলস"},{"Share log","লগ শেয়ার"},{"▶   Launch Game","▶   গেম চালু করুন"},{"Player Accounts","প্লেয়ার অ্যাকাউন্ট"},{"+ New instance","+ নতুন প্রোফাইল"},{"+ Add Account","+ অ্যাকাউন্ট যোগ"},{"⤓  Install","⤓  ইনস্টল"},{"Open","খুলুন"},{"On","চালু"},{"Off","বন্ধ"},{"Interface motion","অ্যানিমেশন"},{"Color theme","থিম"},{"Language","ভাষা"}};
+            for (String[] pair : bn) if (pair[0].equals(s)) s = pair[1];
+        }
         t.setText(s);
         t.setTextSize(sp);
         t.setTextColor(color);

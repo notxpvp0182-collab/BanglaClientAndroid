@@ -42,7 +42,7 @@ public class BcBackgroundView extends FrameLayout {
     }
 
     public void reload() {
-        String key = BcStyle.background() + BcStyle.dim() + BcStyle.prefs().getString("bc_mcver", "1.21.11") + "/" + BcStyle.blur();
+        String key = BcStyle.background() + BcStyle.dim() + BcStyle.light() + BcStyle.prefs().getString("bc_mcver", "1.21.11") + "/" + BcStyle.blur();
         if (key.equals(mShown)) return;
         mShown = key;
         release();
@@ -57,7 +57,7 @@ public class BcBackgroundView extends FrameLayout {
             // A broken or deleted file leaves the dark base colour
         }
         View shade = new View(getContext());
-        shade.setBackgroundColor((BcStyle.dim() * 255 / 100) << 24);
+        shade.setBackgroundColor((BcStyle.dim() * 255 / 100) << 24 | (BcStyle.light() ? 0xFFFFFF : 0));
         addView(shade, new LayoutParams(-1, -1));
     }
 

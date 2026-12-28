@@ -24,6 +24,8 @@ public final class BcStyle {
     public static int accent() { return prefs().getInt("bc_accent", ACCENTS[1]); }
     public static String background() { return prefs().getString("bc_background", "mc:auto"); }
 
+    public static boolean light() { return prefs().getBoolean("bc_light", false); }
+
     public static File cursorFile() {
         return new File(Tools.DIR_DATA, "bc_cursor.png");
     }
@@ -31,7 +33,7 @@ public final class BcStyle {
     public static GradientDrawable panel(Context c, boolean selected) {
         float density = c.getResources().getDisplayMetrics().density;
         GradientDrawable d = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{
-                alpha(0x2A2D3A, glass()), alpha(0x0E0F15, Math.min(100, glass() + 12))});
+                alpha(light() ? 0xFFFFFF : 0x2A2D3A, glass()), alpha(light() ? 0xE8EAF2 : 0x0E0F15, Math.min(100, glass() + 12))});
         d.setCornerRadius(radius() * density);
         d.setStroke(Math.round((selected ? 2 : 1) * density), selected ? accent() : 0x33FFFFFF);
         return d;
