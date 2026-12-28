@@ -39,16 +39,17 @@ public class GameCursorView extends View implements PlatformCursorImplementor {
 
     public GameCursorView(Context context, AttributeSet attrs, int defStyleAttr, int defStyleRes) {
         super(context, attrs, defStyleAttr, defStyleRes);
-        cursorDrawable = ContextCompat.getDrawable(context, R.drawable.ic_mouse_pointer);
+        android.graphics.drawable.Drawable pointer = ContextCompat.getDrawable(context, R.drawable.ic_mouse_pointer);
         int width = 36, height = 54;
         android.graphics.Bitmap custom = android.graphics.BitmapFactory.decodeFile(com.banglaclient.app.ui.BcStyle.cursorFile().getPath());
         if(custom != null) {
-            cursorDrawable = new android.graphics.drawable.BitmapDrawable(context.getResources(), custom);
+            pointer = new android.graphics.drawable.BitmapDrawable(context.getResources(), custom);
             width = 48;
             height = Math.max(1, 48 * custom.getHeight() / custom.getWidth());
         }
-        assert cursorDrawable != null;
-        cursorDrawable.setBounds(0, 0, width, height);
+        assert pointer != null;
+        pointer.setBounds(0, 0, width, height);
+        cursorDrawable = pointer;
     }
 
     @Override
