@@ -460,7 +460,7 @@ public class MainMenuFragment extends Fragment {
             filters.addView(chip(k == 3 ? "Modpacks" : BcContent.KIND_NAMES[k], k == sKind, () -> {
                 sKind = kind;
                 BcContent.category = "";
-                mPicked.clear();
+                mTicked.clear();
                 show(2);
             }));
         }
@@ -505,10 +505,10 @@ public class MainMenuFragment extends Fragment {
                 show(2);
             }));
             if (sKind != 3) cats.addView(chip("Install selected", true, () -> {
-                if (mPicked.isEmpty()) toast("Tick the boxes first");
+                if (mTicked.isEmpty()) toast("Tick the boxes first");
                 else {
                     mBatch = true;
-                    pickInstance(mPicked.values().iterator().next(), false, getString(R.string.curseforge_api_key).trim(), sKind);
+                    pickInstance(mTicked.values().iterator().next(), false, getString(R.string.curseforge_api_key).trim(), sKind);
                 }
             }));
             String[] all = sKind == 0 ? new String[]{"", "optimization", "utility", "adventure", "decoration", "library", "worldgen", "technology", "magic", "mobs"}
@@ -594,10 +594,10 @@ public class MainMenuFragment extends Fragment {
         });
         if (!curse && kind != 3) {
             android.widget.CheckBox tick = new android.widget.CheckBox(getContext());
-            tick.setChecked(mPicked.containsKey(p.id));
+            tick.setChecked(mTicked.containsKey(p.id));
             tick.setOnCheckedChangeListener((b, on) -> {
-                if (on) mPicked.put(p.id, p);
-                else mPicked.remove(p.id);
+                if (on) mTicked.put(p.id, p);
+                else mTicked.remove(p.id);
             });
             card.addView(tick);
         }
@@ -620,7 +620,7 @@ public class MainMenuFragment extends Fragment {
         return card;
     }
 
-    private final java.util.LinkedHashMap<String, BcContent.Project> mPicked = new java.util.LinkedHashMap<>();
+    private final java.util.LinkedHashMap<String, BcContent.Project> mTicked = new java.util.LinkedHashMap<>();
     private boolean mBatch;
 
     private void pickInstance(BcContent.Project p, boolean curse, String key, int kind) {
@@ -1109,7 +1109,7 @@ public class MainMenuFragment extends Fragment {
         body.addView(size);
         AlertDialog window = dialog("Downloading " + p.title).setView(body).setCancelable(false).create();
         window.show();
-        List<BcContent.Project> queue = mBatch ? new ArrayList<>(mPicked.values()) : java.util.Collections.singletonList(p);
+        List<BcContent.Project> queue = mBatch ? new ArrayList<>(mTicked.values()) : java.util.Collections.singletonList(p);
         BcContent.progress = (name, done, total) -> Tools.runOnUiThread(() -> {
             file.setText(name);
             size.setText(total > 0 ? String.format(Locale.US, "%.2f / %.2f MB", done / 1048576f, total / 1048576f)
