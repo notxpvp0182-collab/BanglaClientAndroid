@@ -23,6 +23,21 @@ public final class BcSplash {
         ImageView logo = new ImageView(a);
         logo.setImageResource(R.drawable.bc_logo);
         box.addView(logo, new LinearLayout.LayoutParams((int) (110 * dp), (int) (110 * dp)));
+        LinearLayout blocks = new LinearLayout(a);
+        blocks.setGravity(Gravity.CENTER);
+        for (int i = 0; i < 5; i++) {
+            android.view.View block = new android.view.View(a);
+            block.setBackgroundColor(i % 2 == 0 ? 0xFF22B35E : 0xFFE02B32);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams((int) (14 * dp), (int) (14 * dp));
+            p.setMargins((int) (4 * dp), (int) (14 * dp), (int) (4 * dp), 0);
+            blocks.addView(block, p);
+            android.animation.ObjectAnimator jump = android.animation.ObjectAnimator.ofFloat(block, "translationY", 0, -10 * dp, 0);
+            jump.setStartDelay(i * 110L);
+            jump.setDuration(600);
+            jump.setRepeatCount(2);
+            jump.start();
+        }
+        box.addView(blocks);
         TextView title = new TextView(a);
         title.setText("Bangla Client");
         title.setTextSize(24);

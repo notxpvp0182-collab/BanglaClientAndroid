@@ -89,6 +89,8 @@ final class BcContent {
         }
     }
 
+    static String category = "", sort = "relevance";
+
     static List<Project> search(boolean curse, String cfKey, int kind, String query) throws Exception {
         List<Project> result = new ArrayList<>();
         if (curse) {
@@ -107,7 +109,7 @@ final class BcContent {
             }
         } else {
             JSONArray a = new JSONObject(get("https://api.modrinth.com/v2/search?limit=30&query=" + enc(query)
-                    + "&facets=" + enc("[[\"project_type:" + (kind == 3 ? "modpack" : KINDS[kind]) + "\"]]"), null)).getJSONArray("hits");
+                    + "&facets=" + enc("[[\"project_type:" + (kind == 3 ? "modpack" : KINDS[kind]) + "\"]" + (category.isEmpty() ? "" : ",[\"categories:" + category + "\"]") + "]") + "&index=" + sort, null)).getJSONArray("hits");
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i);
                 Project p = new Project();

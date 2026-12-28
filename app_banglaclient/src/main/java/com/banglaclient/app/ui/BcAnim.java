@@ -31,6 +31,7 @@ public final class BcAnim {
     }
 
     public static void enter(View v, int style, long delay) {
+        if (!BcStyle.prefs().getBoolean("bc_motion", true)) return;
         float d = 48 * v.getResources().getDisplayMetrics().density;
         v.setAlpha(0);
         run(380, delay, t -> {
