@@ -14,6 +14,16 @@ import android.widget.*;
 
 import com.banglaclient.app.contracts.OpenDocumentWithExtension;
 import androidx.activity.result.ActivityResultLauncher;
+import android.graphics.Typeface;
+import android.net.Uri;
+import android.os.Build;
+import androidx.activity.result.contract.ActivityResultContracts;
+import com.banglaclient.app.authenticator.accounts.SkinHeadRenderer;
+import com.banglaclient.app.modding.modpacks.api.CommonApi;
+import com.banglaclient.app.modding.modpacks.api.ModpackApi;
+import com.banglaclient.app.modding.modpacks.models.*;
+import com.banglaclient.app.ui.*;
+import java.io.*;
 import androidx.annotation.NonNull;
 import androidx.annotation.Nullable;
 import androidx.fragment.app.Fragment;
@@ -29,7 +39,6 @@ import com.banglaclient.app.modding.fabric.FabricVersion;
 import com.banglaclient.app.modding.fabric.FabriclikeUtils;
 import com.banglaclient.app.prefs.screens.LauncherPreferenceFragment;
 
-import java.io.File;
 import java.util.*;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -37,9 +46,9 @@ import java.util.concurrent.Executors;
 /** The launcher shell: top tabs for Home, Instances, Browse, Accounts and Settings. */
 public class MainMenuFragment extends Fragment {
     public static final String TAG = "MainMenuFragment";
-    private static final String[] TABS = {"Home", "Instances", "Browse", "Accounts", "Settings"};
-    private static final int BG = 0xFF090A0E, CARD = 0xFF13141A, LINE = 0xFF262833,
-            RED = 0xFFD92328, WHITE = 0xFFF4F4F6, GREY = 0xFF9A9CA8;
+    private static final String[] TABS = {"Home", "Instances", "Browse", "Accounts", "Style", "Settings"};
+    private static final int BG = 0xFF090A0E, CARD = 0x80141620, LINE = 0x99353949,
+            WHITE = 0xFFF4F4F6, GREY = 0xFF9A9CA8;
     private static final ExecutorService IO = Executors.newFixedThreadPool(4);
     private static final LruCache<String, Bitmap> ICONS = new LruCache<>(60);
     private static int sTab, sKind;
@@ -48,6 +57,11 @@ public class MainMenuFragment extends Fragment {
     private final ActivityResultLauncher<Object> jarPicker =
             registerForActivityResult(new OpenDocumentWithExtension("jar"), data -> {
                 if (data != null) Tools.launchModInstaller(requireContext(), data);
+            });
+    private Picked mPicked;
+    private final ActivityResultLauncher<String> filePicker =
+            registerForActivityResult(new ActivityResultContracts.GetContent(), uri -> {
+                if (uri != null && mPicked != null) mPicked.use(uri);
             });
     private LinearLayout mContent, mTabs;
     private int mSearchSerial;
@@ -68,8 +82,10 @@ public class MainMenuFragment extends Fragment {
         TextView brand = text("  Bangla Client", 15, WHITE);
         bar.addView(brand, new LinearLayout.LayoutParams(0, -2, 1));
         mTabs = row();
-        bar.addView(mTabs);
-        bar.addView(new View(getContext()), new LinearLayout.LayoutParams(0, 1, 1));
+        HorizontalScrollView tabScroll = new HorizontalScrollView(getContext());
+        tabScroll.setHorizontalScrollBarEnabled(false);
+        tabScroll.addView(mTabs);
+        bar.addView(tabScroll, new LinearLayout.LayoutParams(-2, -2));
         root.addView(bar);
         mContent = column();
         mContent.setPadding(dp(16), dp(4), dp(16), dp(8));
@@ -83,7 +99,7 @@ public class MainMenuFragment extends Fragment {
     }
 
     private void show(int tab) {
-        if (tab == 4) {
+        if (tab == 5) {
             Tools.swapFragment(requireActivity(), LauncherPreferenceFragment.class, LauncherActivity.SETTING_FRAGMENT_TAG, null);
             return;
         }
@@ -99,7 +115,10 @@ public class MainMenuFragment extends Fragment {
             if (tab == 0) home();
             else if (tab == 1) instances();
             else if (tab == 2) browse();
-            else accounts();
+            else if (tab == 3) accounts();
+            else style();
+            int[] anim = {BcAnim.RISE, BcAnim.SCALE, BcAnim.FROM_RIGHT, BcAnim.DROP, BcAnim.FROM_LEFT};
+            BcAnim.enter(mContent, anim[tab], 0);
         } catch (Exception e) {
             Tools.showError(requireContext(), e);
         }
@@ -110,23 +129,44 @@ public class MainMenuFragment extends Fragment {
     private void home() throws Exception {
         Instances.loadDisplay();
         Instance i = Instances.loadSelectedInstance();
-        mContent.setGravity(Gravity.CENTER_HORIZONTAL | Gravity.BOTTOM);
-        TextView title = text(i == null ? "No instance" : name(i), 30, WHITE);
-        title.setGravity(Gravity.CENTER);
-        mContent.addView(title);
         Account account = Accounts.getCurrent();
-        TextView info = text((i == null ? "" : BcContent.loader(i) + " · " + i.versionId + " · ")
-                + (account == null ? "No account" : account.username), 12, GREY);
-        info.setGravity(Gravity.CENTER);
-        mContent.addView(info);
-        LinearLayout actions = row();
-        actions.setGravity(Gravity.CENTER);
-        actions.addView(button("▶  Launch game", WHITE, BG, () -> ExtraCore.setValue(ExtraConstants.LAUNCH_GAME, true)));
-        if (i != null) actions.addView(chip("Mods", false, () -> manage(i, 0)));
-        actions.addView(chip("Instances", false, () -> show(1)));
-        actions.addView(chip("Share log", false, () -> Tools.shareLog(requireContext())));
-        actions.addView(chip("More", false, this::more));
-        mContent.addView(actions, new LinearLayout.LayoutParams(-1, -2));
+        mContent.setGravity(Gravity.BOTTOM);
+        TextView hello = text("Welcome back" + (account == null ? "" : ", " + account.username), 13, GREY);
+        hello.setShadowLayer(6, 0, 2, 0xCC000000);
+        mContent.addView(hello);
+        TextView title = text(i == null ? "No instance" : name(i), 34, WHITE);
+        title.setTypeface(Typeface.DEFAULT_BOLD);
+        title.setShadowLayer(10, 0, 3, 0xCC000000);
+        mContent.addView(title);
+        LinearLayout panel = card(false);
+        LinearLayout labels = column();
+        labels.addView(text(i == null ? "Create an instance to start" : BcContent.loader(i) + " · " + i.versionId, 13, WHITE));
+        labels.addView(text(account == null ? "No account yet" : account.isLocal() ? "Offline account" : "Microsoft account", 11, GREY));
+        panel.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+        if (i != null) panel.addView(chip("Mods", false, () -> manage(i, 0)));
+        panel.addView(chip("Share log", false, () -> Tools.shareLog(requireContext())));
+        panel.addView(chip("Tools", false, this::more));
+        TextView play = button("▶   LAUNCH GAME", BcStyle.accent(), WHITE, () -> ExtraCore.setValue(ExtraConstants.LAUNCH_GAME, true));
+        play.setTextSize(16);
+        play.setTypeface(Typeface.DEFAULT_BOLD);
+        play.setPadding(dp(28), dp(14), dp(28), dp(14));
+        panel.addView(play);
+        mContent.addView(panel);
+        HorizontalScrollView scroll = new HorizontalScrollView(getContext());
+        LinearLayout recent = row();
+        int shown = 0;
+        for (Instance other : Instances.loadAllInstances()) {
+            if (shown == 6) break;
+            TextView tile = chip(name(other), i != null && name(i).equals(name(other)), () -> {
+                Instances.setSelectedInstance(other);
+                show(0);
+            });
+            recent.addView(tile);
+            BcAnim.enter(tile, BcAnim.RISE, 90 + 60 * shown++);
+        }
+        recent.addView(chip("+ New", false, () -> createDialog(null)));
+        scroll.addView(recent);
+        mContent.addView(scroll);
     }
 
     private void more() {
@@ -147,7 +187,7 @@ public class MainMenuFragment extends Fragment {
         Instances.loadDisplay();
         LinearLayout head = row();
         head.addView(text("Instances", 20, WHITE), new LinearLayout.LayoutParams(0, -2, 1));
-        head.addView(button("+ New instance", RED, WHITE, () -> createDialog(null)));
+        head.addView(button("+ New instance", BcStyle.accent(), WHITE, () -> createDialog(null)));
         mContent.addView(head);
         Instance selected = Instances.loadSelectedInstance();
         LinearLayout list = list();
@@ -173,7 +213,7 @@ public class MainMenuFragment extends Fragment {
                 }
                 show(1);
             })));
-            card.addView(button("▶", RED, WHITE, () -> {
+            card.addView(button("▶", BcStyle.accent(), WHITE, () -> {
                 Instances.setSelectedInstance(i);
                 ExtraCore.setValue(ExtraConstants.LAUNCH_GAME, true);
             }));
@@ -312,15 +352,13 @@ public class MainMenuFragment extends Fragment {
 
     private void browse() {
         LinearLayout filters = row();
-        for (int k = 0; k < 3; k++) {
+        for (int k = 0; k < 4; k++) {
             final int kind = k;
-            filters.addView(chip(BcContent.KIND_NAMES[k], k == sKind, () -> {
+            filters.addView(chip(k == 3 ? "Modpacks" : BcContent.KIND_NAMES[k], k == sKind, () -> {
                 sKind = kind;
                 show(2);
             }));
         }
-        filters.addView(chip("Modpacks", false, () ->
-                Tools.swapFragment(requireActivity(), SearchModFragment.class, SearchModFragment.TAG, null)));
         filters.addView(new View(getContext()), new LinearLayout.LayoutParams(0, 1, 1));
         filters.addView(chip("Modrinth", !sCurse, () -> {
             sCurse = false;
@@ -332,7 +370,7 @@ public class MainMenuFragment extends Fragment {
         }));
         mContent.addView(filters);
         EditText search = new EditText(getContext());
-        search.setHint("Search " + BcContent.KIND_NAMES[sKind].toLowerCase(Locale.ROOT));
+        search.setHint(sKind == 3 ? "Search modpacks" : "Search " + BcContent.KIND_NAMES[sKind].toLowerCase(Locale.ROOT));
         search.setSingleLine();
         search.setTextColor(WHITE);
         search.setHintTextColor(GREY);
@@ -396,7 +434,10 @@ public class MainMenuFragment extends Fragment {
         labels.addView(description);
         card.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
         card.addView(text(p.downloads >= 1000000 ? p.downloads / 1000000 + "M  " : p.downloads / 1000 + "K  ", 11, GREY));
-        card.addView(chip("Install", false, () -> pickInstance(p, curse, key, kind)));
+        card.addView(button("Install", BcStyle.accent(), WHITE, () -> {
+            if (kind == 3) modpack(p, curse, key);
+            else pickInstance(p, curse, key, kind);
+        }));
         return card;
     }
 
@@ -416,9 +457,7 @@ public class MainMenuFragment extends Fragment {
                 Instance target = all.get(which);
                 List<String> versions = releases();
                 String mc = BcContent.gameVersion(target, versions.isEmpty() ? "" : versions.get(0));
-                toast("Installing " + p.title + "…");
-                background(() -> BcContent.install(curse, key, kind, p, target, mc),
-                        () -> toast(p.title + " installed"));
+                download(p, curse, key, kind, target, mc);
             }).show();
         } catch (Exception e) {
             Tools.showError(requireContext(), e);
@@ -433,7 +472,7 @@ public class MainMenuFragment extends Fragment {
         titles.addView(text("Player Accounts", 20, WHITE));
         titles.addView(text("Microsoft accounts and offline profiles in one place.", 12, GREY));
         head.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
-        head.addView(button("+ Add Account", RED, WHITE, this::addAccount));
+        head.addView(button("+ Add Account", BcStyle.accent(), WHITE, this::addAccount));
         mContent.addView(head);
         LinearLayout list = list();
         Account current = Accounts.getCurrent();
@@ -442,6 +481,10 @@ public class MainMenuFragment extends Fragment {
             LinearLayout card = card(active);
             ImageView face = new ImageView(getContext());
             Bitmap skin = a.getSkinFace();
+            if (a.isLocal() && BcSkins.skin(a.username).isFile()) {
+                Bitmap own = BitmapFactory.decodeFile(BcSkins.skin(a.username).getPath());
+                if (own != null) skin = new SkinHeadRenderer().render(100, own);
+            }
             if (skin != null) face.setImageBitmap(skin);
             else face.setImageResource(R.drawable.bc_logo);
             card.addView(face, new LinearLayout.LayoutParams(dp(42), dp(42)));
@@ -450,7 +493,8 @@ public class MainMenuFragment extends Fragment {
             labels.addView(text(a.username, 15, WHITE));
             labels.addView(text(a.isLocal() ? "Cracked / Offline" : "Premium", 11, a.isLocal() ? GREY : 0xFF32C864));
             card.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
-            if (active) card.addView(text("✓  ", 18, RED));
+            if (active) card.addView(text("✓  ", 18, BcStyle.accent()));
+            card.addView(chip("Skin & Cape", false, () -> wardrobe(a)));
             card.addView(chip("Delete", false, () -> confirm("Remove " + a.username + "?", () -> {
                 Accounts.delete(a);
                 show(3);
@@ -460,12 +504,265 @@ public class MainMenuFragment extends Fragment {
                 show(3);
             });
             list.addView(card);
+            BcAnim.enter(card, BcAnim.RISE, 70L * list.getChildCount());
         }
         list.addView(chip("+  ADD ACCOUNT", false, this::addAccount));
     }
 
     private void addAccount() {
         Tools.swapFragment(requireActivity(), SelectAuthFragment.class, SelectAuthFragment.TAG, null);
+    }
+
+    // Skins, style and downloads
+
+    private void wardrobe(Account a) {
+        if (!a.isLocal()) {
+            confirm("A Microsoft skin and cape are stored by Minecraft. Open the official skin page?",
+                    () -> Tools.openURL(requireActivity(), "https://www.minecraft.net/msaprofile/mygames/editskin"));
+            return;
+        }
+        String user = a.username;
+        boolean slim = BcSkins.slimMarker(user).isFile();
+        String[] items = {"Upload skin (64×64 PNG)", "Upload cape (64×32 PNG)",
+                slim ? "Arms: slim (tap for classic)" : "Arms: classic (tap for slim)", "Remove skin", "Remove cape"};
+        dialog(user).setItems(items, (d, w) -> {
+            if (w == 0) pick("image/png", uri -> savePng(uri, BcSkins.skin(user), true));
+            else if (w == 1) pick("image/png", uri -> savePng(uri, BcSkins.cape(user), false));
+            else if (w == 2) {
+                try {
+                    if (slim) BcSkins.slimMarker(user).delete();
+                    else BcSkins.slimMarker(user).createNewFile();
+                } catch (Exception e) {
+                    toast(e.getMessage());
+                }
+            } else {
+                (w == 3 ? BcSkins.skin(user) : BcSkins.cape(user)).delete();
+                show(3);
+            }
+        }).show();
+    }
+
+    private void savePng(Uri uri, File target, boolean skin) {
+        try (InputStream in = requireContext().getContentResolver().openInputStream(uri)) {
+            Bitmap b = BitmapFactory.decodeStream(in);
+            if (b == null || b.getWidth() % 64 != 0 || (b.getHeight() * 2 != b.getWidth() && !(skin && b.getHeight() == b.getWidth()))) {
+                toast(skin ? "A skin must be 64×64 or 64×32" : "A cape must be 64×32");
+                return;
+            }
+            try (FileOutputStream out = new FileOutputStream(target)) {
+                b.compress(Bitmap.CompressFormat.PNG, 100, out);
+            }
+            toast("Saved. It will show the next time you launch.");
+            show(3);
+        } catch (Exception e) {
+            toast(e.getMessage());
+        }
+    }
+
+    private interface Picked {
+        void use(Uri uri);
+    }
+
+    private void pick(String type, Picked then) {
+        mPicked = then;
+        filePicker.launch(type);
+    }
+
+    private File copyIn(Uri uri, String base) throws Exception {
+        String original = Tools.getFileName(requireContext(), uri);
+        String ending = original != null && original.contains(".") ? original.substring(original.lastIndexOf('.')) : ".png";
+        File dir = new File(Tools.DIR_DATA, "bc_media");
+        dir.mkdirs();
+        File out = new File(dir, base + System.currentTimeMillis() + ending.toLowerCase(Locale.ROOT));
+        File[] old = dir.listFiles();
+        if (old != null) for (File f : old) if (f.getName().startsWith(base)) f.delete();
+        try (InputStream in = requireContext().getContentResolver().openInputStream(uri);
+             FileOutputStream os = new FileOutputStream(out)) {
+            byte[] b = new byte[65536];
+            for (int n; (n = in.read(b)) != -1; ) os.write(b, 0, n);
+        }
+        return out;
+    }
+
+    private void setBackground(String source) {
+        BcStyle.prefs().edit().putString("bc_background", source).apply();
+        ((LauncherActivity) requireActivity()).refreshBackground();
+    }
+
+    private void style() {
+        LinearLayout list = list();
+        list.addView(text("Background", 18, WHITE));
+        HorizontalScrollView scroll = new HorizontalScrollView(getContext());
+        LinearLayout tiles = row();
+        for (String art : new String[]{"overworld", "sunset", "cherry", "snow", "nether", "end"}) {
+            tiles.addView(tile("asset:" + art, art, () -> {
+                try (InputStream in = requireContext().getAssets().open("backgrounds/" + art + ".webp")) {
+                    BitmapFactory.Options o = new BitmapFactory.Options();
+                    o.inSampleSize = 8;
+                    return BitmapFactory.decodeStream(in, null, o);
+                } catch (Exception e) {
+                    return null;
+                }
+            }));
+        }
+        File[] versions = new File(Tools.DIR_HOME_VERSION).listFiles();
+        if (versions != null) for (File v : versions) {
+            File jar = new File(v, v.getName() + ".jar");
+            if (!jar.isFile() || jar.length() < 1000000) continue;
+            tiles.addView(tile("jar:" + jar.getPath(), "Minecraft " + v.getName(), () -> {
+                try {
+                    return BcBackgroundView.panorama(jar);
+                } catch (Exception e) {
+                    return null;
+                }
+            }));
+        }
+        scroll.addView(tiles);
+        list.addView(scroll);
+        list.addView(text("Official Minecraft panoramas appear here after you play a version.", 11, GREY));
+        LinearLayout own = row();
+        own.addView(chip("Upload photo or GIF", false, () -> pick("image/*", uri -> {
+            try {
+                setBackground(copyIn(uri, "background").getPath());
+            } catch (Exception e) {
+                toast(e.getMessage());
+            }
+        })));
+        own.addView(chip("Upload video", false, () -> pick("video/*", uri -> {
+            try {
+                File video = copyIn(uri, "background");
+                dialog("Video background").setMessage(BcBackgroundView.videoReport(requireContext(), video))
+                        .setNegativeButton("Cancel", null)
+                        .setPositiveButton("Use it", (d, w) -> setBackground(video.getPath())).show();
+            } catch (Exception e) {
+                toast(e.getMessage());
+            }
+        })));
+        list.addView(own);
+        slider(list, "Glass strength", "bc_glass", 100, BcStyle.glass());
+        slider(list, "Corner roundness", "bc_radius", 28, BcStyle.radius());
+        slider(list, "Background darkness", "bc_dim", 80, BcStyle.dim());
+        if (Build.VERSION.SDK_INT >= 31) slider(list, "Background blur", "bc_blur", 40, BcStyle.blur());
+        list.addView(text("Accent colour", 13, WHITE));
+        LinearLayout colors = row();
+        for (int color : BcStyle.ACCENTS) {
+            colors.addView(button(color == BcStyle.accent() ? "✓" : "   ", color, WHITE, () -> {
+                BcStyle.prefs().edit().putInt("bc_accent", color).apply();
+                show(4);
+            }));
+        }
+        list.addView(colors);
+        list.addView(text("Mouse cursor", 13, WHITE));
+        LinearLayout cursor = row();
+        cursor.addView(chip("Upload cursor image", false, () -> pick("image/*", uri -> {
+            try (InputStream in = requireContext().getContentResolver().openInputStream(uri)) {
+                Bitmap b = BitmapFactory.decodeStream(in);
+                if (b == null) throw new Exception("Not an image");
+                if (b.getWidth() > 128) b = Bitmap.createScaledBitmap(b, 128, Math.max(1, 128 * b.getHeight() / b.getWidth()), true);
+                try (FileOutputStream out = new FileOutputStream(BcStyle.cursorFile())) {
+                    b.compress(Bitmap.CompressFormat.PNG, 100, out);
+                }
+                toast("Cursor saved");
+            } catch (Exception e) {
+                toast(e.getMessage());
+            }
+        })));
+        cursor.addView(chip("Use default cursor", false, () -> {
+            BcStyle.cursorFile().delete();
+            toast("Default cursor restored");
+        }));
+        list.addView(cursor);
+    }
+
+    private View tile(String source, String label, Loader loader) {
+        LinearLayout box = column();
+        box.setPadding(dp(4), dp(4), dp(4), dp(4));
+        boolean active = source.equals(BcStyle.background());
+        if (active) box.setBackground(BcStyle.panel(requireContext(), true));
+        ImageView image = icon(source, loader);
+        image.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        box.addView(image, new LinearLayout.LayoutParams(dp(120), dp(68)));
+        box.addView(text(label, 11, active ? WHITE : GREY));
+        BcAnim.press(box);
+        box.setOnClickListener(v -> {
+            setBackground(source);
+            show(4);
+        });
+        return box;
+    }
+
+    private void slider(LinearLayout list, String label, String key, int max, int value) {
+        list.addView(text(label, 13, WHITE));
+        SeekBar bar = new SeekBar(getContext());
+        bar.setMax(max);
+        bar.setProgress(value);
+        bar.setOnSeekBarChangeListener(new SeekBar.OnSeekBarChangeListener() {
+            @Override
+            public void onProgressChanged(SeekBar s, int v, boolean user) {}
+
+            @Override
+            public void onStartTrackingTouch(SeekBar s) {}
+
+            @Override
+            public void onStopTrackingTouch(SeekBar s) {
+                BcStyle.prefs().edit().putInt(key, s.getProgress()).apply();
+                ((LauncherActivity) requireActivity()).refreshBackground();
+            }
+        });
+        list.addView(bar, new LinearLayout.LayoutParams(-1, dp(32)));
+    }
+
+    private void modpack(BcContent.Project p, boolean curse, String key) {
+        ModpackApi api = new CommonApi(key);
+        ModItem item = new ModItem(curse ? Constants.SOURCE_CURSEFORGE : Constants.SOURCE_MODRINTH, true,
+                p.id, p.title, p.description, p.icon);
+        toast("Loading versions…");
+        IO.execute(() -> {
+            ModDetail detail = api.getModDetails(item);
+            Tools.runOnUiThread(() -> {
+                if (!isAdded() || isStateSaved()) return;
+                if (detail == null) toast("Could not load this modpack");
+                else dialog(p.title).setItems(detail.versionNames, (d, which) -> {
+                    api.handleModpackInstallation(requireContext().getApplicationContext(), detail, which);
+                    toast("Installing. A new instance will be created.");
+                }).show();
+            });
+        });
+    }
+
+    private void download(BcContent.Project p, boolean curse, String key, int kind, Instance target, String mc) {
+        LinearLayout body = column();
+        body.setPadding(dp(20), dp(12), dp(20), dp(12));
+        TextView file = text("Preparing…", 13, WHITE);
+        TextView size = text("", 11, GREY);
+        ProgressBar bar = new ProgressBar(getContext(), null, android.R.attr.progressBarStyleHorizontal);
+        bar.setMax(1000);
+        body.addView(file);
+        body.addView(bar, new LinearLayout.LayoutParams(-1, dp(18)));
+        body.addView(size);
+        AlertDialog window = dialog("Downloading " + p.title).setView(body).setCancelable(false).create();
+        window.show();
+        BcContent.progress = (name, done, total) -> Tools.runOnUiThread(() -> {
+            file.setText(name);
+            size.setText(total > 0 ? String.format(Locale.US, "%.2f / %.2f MB", done / 1048576f, total / 1048576f)
+                    : String.format(Locale.US, "%.2f MB", done / 1048576f));
+            if (total > 0) bar.setProgress((int) (done * 1000 / total));
+        });
+        IO.execute(() -> {
+            String message = p.title + " installed";
+            try {
+                BcContent.install(curse, key, kind, p, target, mc);
+            } catch (Exception e) {
+                message = e.getMessage();
+            }
+            String result = message;
+            Tools.runOnUiThread(() -> {
+                BcContent.progress = null;
+                if (!isAdded()) return;
+                window.dismiss();
+                toast(result);
+            });
+        });
     }
 
     // Helpers
@@ -519,7 +816,7 @@ public class MainMenuFragment extends Fragment {
     private GradientDrawable shape(int fill, int stroke) {
         GradientDrawable d = new GradientDrawable();
         d.setColor(fill);
-        d.setCornerRadius(dp(8));
+        d.setCornerRadius(dp(BcStyle.radius()));
         if (stroke != 0) d.setStroke(dp(1), stroke);
         return d;
     }
@@ -541,6 +838,7 @@ public class MainMenuFragment extends Fragment {
         p.setMargins(dp(3), dp(4), dp(3), dp(4));
         t.setLayoutParams(p);
         t.setOnClickListener(v -> action.run());
+        BcAnim.press(t);
         return t;
     }
 
@@ -563,7 +861,7 @@ public class MainMenuFragment extends Fragment {
     private LinearLayout card(boolean active) {
         LinearLayout l = row();
         l.setPadding(dp(10), dp(8), dp(10), dp(8));
-        l.setBackground(shape(CARD, active ? RED : LINE));
+        l.setBackground(BcStyle.panel(requireContext(), active));
         LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(-1, -2);
         p.setMargins(0, dp(4), 0, dp(4));
         l.setLayoutParams(p);
@@ -587,7 +885,7 @@ public class MainMenuFragment extends Fragment {
 
     private AlertDialog.Builder dialog(String title) {
         Context c = requireContext();
-        return new AlertDialog.Builder(c, android.R.style.Theme_DeviceDefault_Dialog_Alert).setTitle(title);
+        return new AlertDialog.Builder(c, R.style.BanglaClient_Dialog).setTitle(title);
     }
 
     private void confirm(String message, Runnable yes) {

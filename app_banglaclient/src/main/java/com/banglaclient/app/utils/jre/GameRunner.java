@@ -241,6 +241,15 @@ public class GameRunner {
 
         // Pre-process specific files
         disableSplash(gamedir);
+        String skinUrl = null;
+        if(account.authType == com.banglaclient.app.authenticator.AuthType.LOCAL && com.banglaclient.app.ui.BcSkins.has(account.username)) {
+            try {
+                skinUrl = com.banglaclient.app.ui.BcSkins.start(account.username);
+                account.profileId = com.banglaclient.app.ui.BcSkins.offlineUuid(account.username);
+            } catch (Exception e) {
+                Log.w("BcSkins", "Skin server did not start", e);
+            }
+        }
         List<String> launchArgs = getBcJsonClientArgs(account, versionInfo, gamedir);
 
         // Select the appropriate openGL version
@@ -300,6 +309,7 @@ public class GameRunner {
         javaArgList.add("-Dorg.lwjgl.system.SharedLibraryExtractPath="+lwjglExtractDir.getAbsolutePath());
 
         addAuthlibInjectorArgs(javaArgList, account);
+        if(skinUrl != null) javaArgList.add("-javaagent:"+Tools.DIR_DATA+"/authlib-injector/authlib-injector.jar="+skinUrl);
         addNoBlocklistArgs(javaArgList);
 
         mergeBcJsonArgs(javaArgList, getBcJsonJvmArgs(versionId));

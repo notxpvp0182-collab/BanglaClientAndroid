@@ -48,6 +48,11 @@ import com.banglaclient.app.tasks.AsyncVersionList;
 import com.banglaclient.app.tasks.bcjson.BcJsonDownloader;
 import com.banglaclient.app.utils.NotificationUtils;
 
+import com.banglaclient.app.ui.BcAnim;
+import com.banglaclient.app.ui.BcBackgroundView;
+import com.banglaclient.app.ui.BcSplash;
+import com.banglaclient.app.ui.BcStyle;
+
 public class LauncherActivity extends BaseActivity {
     public static final String SETTING_FRAGMENT_TAG = "SETTINGS_FRAGMENT";
 
@@ -66,6 +71,24 @@ public class LauncherActivity extends BaseActivity {
             mSettingsButton.setImageDrawable(ContextCompat.getDrawable(getBaseContext(), R.drawable.ic_px_home));
         }
     };
+
+    private BcBackgroundView mBackground;
+
+    /* Glass panel and its own entry animation for every sub page */
+    private final FragmentManager.FragmentLifecycleCallbacks mStyler = new FragmentManager.FragmentLifecycleCallbacks() {
+        @Override
+        public void onFragmentViewCreated(@NonNull FragmentManager fm, @NonNull Fragment f, @NonNull View v, Bundle state) {
+            if(f instanceof MainMenuFragment) return;
+            v.setBackground(BcStyle.panel(LauncherActivity.this, false));
+            v.setClipToOutline(true);
+            int[] styles = {BcAnim.RISE, BcAnim.SCALE, BcAnim.FROM_RIGHT, BcAnim.FROM_LEFT, BcAnim.DROP};
+            BcAnim.enter(v, styles[Math.abs(f.getClass().getSimpleName().hashCode()) % styles.length], 0);
+        }
+    };
+
+    public void refreshBackground() {
+        mBackground.reload();
+    }
 
     /* Listener for the back button in settings */
     private final ExtraListener<String> mBackPreferenceListener = (key, value) -> {
@@ -147,18 +170,24 @@ public class LauncherActivity extends BaseActivity {
     };
     @Override
     protected boolean shouldIgnoreNotch() {
-        return getResources().getConfiguration().orientation == ORIENTATION_PORTRAIT;
+        return true;
     }
 
     @Override
     public boolean setFullscreen() {
-        return false;
+        return true;
     }
 
     @Override
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         setContentView(R.layout.activity_banglaclient_ui);
+        android.view.ViewGroup root = (android.view.ViewGroup) ((android.view.ViewGroup) findViewById(android.R.id.content)).getChildAt(0);
+        mBackground = new BcBackgroundView(this);
+        root.addView(mBackground, 0, new android.view.ViewGroup.LayoutParams(-1, -1));
+        mBackground.reload();
+        getSupportFragmentManager().registerFragmentLifecycleCallbacks(mStyler, true);
+        if(savedInstanceState == null) BcSplash.show(this);
         BcJsonDownloader.prepareSubstitutionMap(getAssets());
 
         try {
@@ -208,6 +237,7 @@ public class LauncherActivity extends BaseActivity {
     protected void onResume() {
         super.onResume();
         ContextExecutor.setActivity(this);
+        mBackground.resume();
         InstanceInstaller.postInstallCheck(this);
     }
 
@@ -215,6 +245,7 @@ public class LauncherActivity extends BaseActivity {
     protected void onPause() {
         super.onPause();
         ContextExecutor.clearActivity();
+        mBackground.pause();
     }
 
     @Override

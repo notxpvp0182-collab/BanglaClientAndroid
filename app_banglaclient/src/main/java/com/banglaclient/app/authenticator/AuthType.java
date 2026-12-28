@@ -2,7 +2,6 @@ package com.banglaclient.app.authenticator;
 
 import com.google.gson.annotations.SerializedName;
 
-import com.banglaclient.app.authenticator.impl.ElyByBackgroundLogin;
 import com.banglaclient.app.authenticator.impl.MicrosoftBackgroundLogin;
 
 import com.banglaclient.app.R;
@@ -14,13 +13,6 @@ public enum AuthType {
             R.drawable.ic_auth_ms,
             null,
             "https://mineskin.eu/skin/%s" // Switched from mc-heads.net cause blocked in Russia
-    ),
-    @SerializedName("elyby")
-    ELY_BY(
-            ElyByBackgroundLogin.CREATOR,
-            R.drawable.ic_auth_elyby,
-            "ely.by",
-            "http://skinsystem.ely.by/skins/%s.png"
     ),
     @SerializedName("local")
     LOCAL(null, 0, null, null);

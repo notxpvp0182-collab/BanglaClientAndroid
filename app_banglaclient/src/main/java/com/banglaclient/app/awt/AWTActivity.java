@@ -92,6 +92,8 @@ public class AWTActivity extends BaseActivity implements View.OnTouchListener {
         mTouchPad = findViewById(R.id.main_touchpad);
         mLoggerView = findViewById(R.id.launcherLoggerView);
         mMousePointerImageView = findViewById(R.id.main_mouse_pointer);
+        if(com.banglaclient.app.ui.BcStyle.cursorFile().isFile())
+            mMousePointerImageView.setImageURI(android.net.Uri.fromFile(com.banglaclient.app.ui.BcStyle.cursorFile()));
         mTextureView = findViewById(R.id.installmod_surfaceview);
         mGestureDetector = new GestureDetector(this, new SingleTapConfirm());
         mTouchPad.setFocusable(false);

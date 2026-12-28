@@ -23,12 +23,18 @@ final class BcContent {
     static final String[] KINDS = {"mod", "resourcepack", "shader"};
     static final String[] KIND_NAMES = {"Mods", "Resource packs", "Shaders"};
     private static final String[] DIRS = {"mods", "resourcepacks", "shaderpacks"};
-    private static final int[] CF_CLASS = {6, 12, 6552};
+    private static final int[] CF_CLASS = {6, 12, 6552, 4471};
 
     static final class Project {
         String id, title, description, icon;
         long downloads;
     }
+
+    interface Progress {
+        void at(String file, long done, long total);
+    }
+
+    static volatile Progress progress;
 
     static File dir(Instance i, int kind) {
         return new File(i.getGameDirectory(), DIRS[kind]);
@@ -101,7 +107,7 @@ final class BcContent {
             }
         } else {
             JSONArray a = new JSONObject(get("https://api.modrinth.com/v2/search?limit=30&query=" + enc(query)
-                    + "&facets=" + enc("[[\"project_type:" + KINDS[kind] + "\"]]"), null)).getJSONArray("hits");
+                    + "&facets=" + enc("[[\"project_type:" + (kind == 3 ? "modpack" : KINDS[kind]) + "\"]]"), null)).getJSONArray("hits");
             for (int i = 0; i < a.length(); i++) {
                 JSONObject o = a.getJSONObject(i);
                 Project p = new Project();
@@ -167,7 +173,24 @@ final class BcContent {
     private static void save(String url, String name, String icon, File target) throws IOException {
         if (name.contains("/") || name.contains("\\") || name.startsWith(".")) throw new IOException("Unsafe file name");
         File part = new File(target, name + ".part");
-        copy(open(url.replace(" ", "%20"), null), part);
+        HttpURLConnection connection = (HttpURLConnection) new URL(url.replace(" ", "%20")).openConnection();
+        connection.setRequestProperty("User-Agent", "BanglaClientAndroid");
+        connection.setRequestProperty("Accept-Encoding", "identity");
+        connection.setReadTimeout(30000);
+        if (connection.getResponseCode() >= 400) throw new IOException("Server error " + connection.getResponseCode());
+        long total = connection.getContentLength(), done = 0, shown = 0;
+        try (InputStream in = connection.getInputStream(); OutputStream os = new FileOutputStream(part)) {
+            byte[] b = new byte[16384];
+            for (int n; (n = in.read(b)) != -1; ) {
+                os.write(b, 0, n);
+                done += n;
+                Progress listener = progress;
+                if (listener != null && (done - shown > 65536 || done == total)) {
+                    shown = done;
+                    listener.at(name, done, total);
+                }
+            }
+        }
         if (!part.renameTo(new File(target, name))) throw new IOException("Cannot save " + name);
         if (icon != null && !icon.isEmpty()) {
             File icons = new File(target, ".icons");

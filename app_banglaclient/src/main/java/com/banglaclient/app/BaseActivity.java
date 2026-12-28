@@ -72,6 +72,6 @@ public abstract class BaseActivity extends AppCompatActivity {
 
     /** @return Whether or not the notch should be ignored */
     protected boolean shouldIgnoreNotch(){
-        return PREF_IGNORE_NOTCH;
+        return true;
     }
 }
