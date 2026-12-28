@@ -29,7 +29,10 @@ jobs:
           gradle-version: "8.14.5"
       - name: Build APK
         run: |
-          gradle :app_banglaclient:assembleFullRelease
+          set -o pipefail
+          gradle :app_banglaclient:assembleFullRelease 2>&1 | tee build.log || {
+            msg=$(grep -E -A3 "error:|^e:|What went wrong|FAILED" build.log | head -40 | sed 's/%/%25/g' | awk '{printf "%s%%0A",$0}')
+            echo "::error::$msg"; exit 1; }
           mkdir out && cp app_banglaclient/build/outputs/apk/full/release/*.apk out/BanglaClient.apk
       - uses: actions/upload-artifact@v4
         with:
