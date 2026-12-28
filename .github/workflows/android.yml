@@ -1,0 +1,42 @@
+name: Build APK
+on:
+  push:
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  build:
+    runs-on: ubuntu-22.04
+    env:
+      CURSEFORGE_API_KEY: ${{ secrets.CURSEFORGE_API_KEY }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Get LTW renderer
+        uses: dawidd6/action-download-artifact@v6
+        continue-on-error: true
+        with:
+          repo: MojoLauncher/LTW
+          workflow: android.yml
+          workflow_conclusion: success
+          name: output-aar
+          path: app_banglaclient/libs
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.14.5"
+      - name: Build APK
+        run: |
+          gradle :app_banglaclient:assembleFullRelease
+          mkdir out && cp app_banglaclient/build/outputs/apk/full/release/*.apk out/BanglaClient.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: BanglaClient-apk
+          path: out/BanglaClient.apk
+      - uses: softprops/action-gh-release@v2
+        with:
+          tag_name: build-${{ github.run_number }}
+          name: Bangla Client build ${{ github.run_number }}
+          files: out/BanglaClient.apk

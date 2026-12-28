@@ -1,0 +1,12 @@
+/.gradle
+/build
+/*/build
+app_banglaclient/src/main/assets/components/jre
+/app_banglaclient/src/main/assets/components/jre-new/
+/app_banglaclient/src/main/assets/components/jre-21/
+local.properties
+.idea/
+app_banglaclient/.cxx/
+.vs/
+/curseforge_key.txt
+/app_banglaclient/libs/ltw-release.aar
