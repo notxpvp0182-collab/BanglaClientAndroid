@@ -17,12 +17,12 @@ public final class BcStyle {
         return LauncherPreferences.DEFAULT_PREF;
     }
 
-    public static int glass() { return prefs().getInt("bc_glass", 60); }
-    public static int radius() { return prefs().getInt("bc_radius", 16); }
+    public static int glass() { return prefs().getInt("bc_glass", 45); }
+    public static int radius() { return prefs().getInt("bc_radius", 22); }
     public static int dim() { return prefs().getInt("bc_dim", 35); }
     public static int blur() { return prefs().getInt("bc_blur", 0); }
-    public static int accent() { return prefs().getInt("bc_accent", ACCENTS[0]); }
-    public static String background() { return prefs().getString("bc_background", "asset:overworld"); }
+    public static int accent() { return prefs().getInt("bc_accent", ACCENTS[1]); }
+    public static String background() { return prefs().getString("bc_background", "mc:auto"); }
 
     public static File cursorFile() {
         return new File(Tools.DIR_DATA, "bc_cursor.png");

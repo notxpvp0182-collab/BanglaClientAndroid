@@ -42,7 +42,7 @@ public class BcBackgroundView extends FrameLayout {
     }
 
     public void reload() {
-        String key = BcStyle.background() + BcStyle.dim() + "/" + BcStyle.blur();
+        String key = BcStyle.background() + BcStyle.dim() + BcStyle.prefs().getString("bc_mcver", "1.21.11") + "/" + BcStyle.blur();
         if (key.equals(mShown)) return;
         mShown = key;
         release();
@@ -64,7 +64,18 @@ public class BcBackgroundView extends FrameLayout {
     private View picture(String source) throws Exception {
         ImageView view = new ImageView(getContext());
         view.setScaleType(ImageView.ScaleType.CENTER_CROP);
-        if (source.startsWith("asset:")) {
+        if (source.startsWith("mc:")) {
+            String version = BcStyle.prefs().getString("bc_mcver", "1.21.11");
+            File cached = BcMojang.file(version);
+            if (cached.isFile()) {
+                view.setImageBitmap(BitmapFactory.decodeFile(cached.getPath()));
+            } else {
+                try (InputStream in = getContext().getAssets().open("backgrounds/overworld.webp")) {
+                    view.setImageBitmap(BitmapFactory.decodeStream(in));
+                }
+                BcMojang.fetch(version, () -> post(() -> { mShown = ""; reload(); }));
+            }
+        } else if (source.startsWith("asset:")) {
             try (InputStream in = getContext().getAssets().open("backgrounds/" + source.substring(6) + ".webp")) {
                 view.setImageBitmap(BitmapFactory.decodeStream(in));
             }

@@ -46,7 +46,7 @@ import java.util.concurrent.Executors;
 /** The launcher shell: top tabs for Home, Instances, Browse, Accounts and Settings. */
 public class MainMenuFragment extends Fragment {
     public static final String TAG = "MainMenuFragment";
-    private static final String[] TABS = {"Home", "Instances", "Browse", "Accounts", "Style", "Settings"};
+    private static final String[] TABS = {"Home", "Profiles", "Browse", "Accounts", "Style", "Settings"};
     private static final int BG = 0xFF090A0E, CARD = 0x80141620, LINE = 0x99353949,
             WHITE = 0xFFF4F4F6, GREY = 0xFF9A9CA8;
     private static final ExecutorService IO = Executors.newFixedThreadPool(4);
@@ -90,12 +90,37 @@ public class MainMenuFragment extends Fragment {
         mContent = column();
         mContent.setPadding(dp(16), dp(4), dp(16), dp(8));
         root.addView(mContent, new LinearLayout.LayoutParams(-1, 0, 1));
+        mNav = row();
+        mNav.setBackground(BcStyle.panel(requireContext(), false));
+        LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(-1, dp(48));
+        np.setMargins(dp(8), 0, dp(8), dp(8));
+        root.addView(mNav, np);
     }
 
     @Override
     public void onResume() {
         super.onResume();
         show(sTab);
+    }
+
+    private LinearLayout mNav;
+
+    private void nav(int tab) {
+        String[] names = {"Home", "Browse", "Accounts", "More"};
+        int[] icons = {R.drawable.bc_nav_home, R.drawable.bc_nav_browse, R.drawable.bc_nav_accounts, R.drawable.bc_nav_more};
+        int[] targets = {0, 2, 3, 4};
+        mNav.removeAllViews();
+        for (int n = 0; n < 4; n++) {
+            final int target = targets[n];
+            TextView t = text(names[n], 10, tab == target ? BcStyle.accent() : GREY);
+            t.setGravity(Gravity.CENTER);
+            t.setPadding(0, dp(4), 0, 0);
+            t.setCompoundDrawablesWithIntrinsicBounds(0, icons[n], 0, 0);
+            t.getCompoundDrawables()[1].mutate().setTint(tab == target ? BcStyle.accent() : GREY);
+            t.setOnClickListener(v -> show(target));
+            mNav.addView(t, new LinearLayout.LayoutParams(0, -1, 1));
+            BcAnim.press(t);
+        }
     }
 
     private void show(int tab) {
@@ -109,6 +134,7 @@ public class MainMenuFragment extends Fragment {
             final int index = i;
             mTabs.addView(chip(TABS[i], i == tab, () -> show(index)));
         }
+        nav(tab);
         mContent.removeAllViews();
         mSearchSerial++;
         try {
@@ -131,42 +157,63 @@ public class MainMenuFragment extends Fragment {
         Instance i = Instances.loadSelectedInstance();
         Account account = Accounts.getCurrent();
         mContent.setGravity(Gravity.BOTTOM);
-        TextView hello = text("Welcome back" + (account == null ? "" : ", " + account.username), 13, GREY);
-        hello.setShadowLayer(6, 0, 2, 0xCC000000);
-        mContent.addView(hello);
-        TextView title = text(i == null ? "No instance" : name(i), 34, WHITE);
+        if (i != null) {
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile("1\\.\\d+(\\.\\d+)?").matcher(i.versionId);
+            String version = null;
+            while (m.find()) version = m.group();
+            if (version != null) {
+                BcStyle.prefs().edit().putString("bc_mcver", version).apply();
+                ((LauncherActivity) requireActivity()).refreshBackground();
+            }
+        }
+        android.text.SpannableString brand = new android.text.SpannableString("BanglaClient");
+        brand.setSpan(new android.text.style.ForegroundColorSpan(BcStyle.accent()), 6, 12, 0);
+        TextView title = text("", 34, WHITE);
+        title.setText(brand);
         title.setTypeface(Typeface.DEFAULT_BOLD);
         title.setShadowLayer(10, 0, 3, 0xCC000000);
         mContent.addView(title);
+
+        String host = "play.banglasmp.net";
+        TextView online = chip("Checking " + host, false, () -> {
+            ((android.content.ClipboardManager) requireContext().getSystemService(android.content.Context.CLIPBOARD_SERVICE))
+                    .setPrimaryClip(android.content.ClipData.newPlainText("IP", host));
+            android.widget.Toast.makeText(requireContext(), "IP copied", android.widget.Toast.LENGTH_SHORT).show();
+        });
+        mContent.addView(online);
+        IO.execute(() -> {
+            String count = com.banglaclient.app.ui.BcMojang.players(host);
+            online.post(() -> online.setText(count == null ? "Bangla SMP unreachable" : "●  " + count + " players online"));
+        });
+
+        TextView play = button("▶   Launch Game", (BcStyle.accent() & 0x00FFFFFF) | 0xCC000000, WHITE,
+                () -> ExtraCore.setValue(ExtraConstants.LAUNCH_GAME, true));
+        play.setTextSize(18);
+        play.setTypeface(Typeface.DEFAULT_BOLD);
+        play.setLayoutParams(new LinearLayout.LayoutParams(-1, dp(52)));
+        mContent.addView(play);
+
         LinearLayout panel = card(false);
         LinearLayout labels = column();
-        labels.addView(text(i == null ? "Create an instance to start" : BcContent.loader(i) + " · " + i.versionId, 13, WHITE));
-        labels.addView(text(account == null ? "No account yet" : account.isLocal() ? "Offline account" : "Microsoft account", 11, GREY));
+        labels.addView(text(i == null ? "No instance yet" : name(i), 15, WHITE));
+        labels.addView(text(i == null ? "Create one to start" : i.versionId + " · " + BcContent.loader(i), 11, GREY));
         panel.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
-        if (i != null) panel.addView(chip("Mods", false, () -> manage(i, 0)));
-        panel.addView(chip("Share log", false, () -> Tools.shareLog(requireContext())));
-        panel.addView(chip("Tools", false, this::more));
-        TextView play = button("▶   LAUNCH GAME", BcStyle.accent(), WHITE, () -> ExtraCore.setValue(ExtraConstants.LAUNCH_GAME, true));
-        play.setTextSize(16);
-        play.setTypeface(Typeface.DEFAULT_BOLD);
-        play.setPadding(dp(28), dp(14), dp(28), dp(14));
-        panel.addView(play);
+        panel.addView(text(account == null ? "No account" : account.username, 12, GREY));
         mContent.addView(panel);
-        HorizontalScrollView scroll = new HorizontalScrollView(getContext());
-        LinearLayout recent = row();
-        int shown = 0;
-        for (Instance other : Instances.loadAllInstances()) {
-            if (shown == 6) break;
-            TextView tile = chip(name(other), i != null && name(i).equals(name(other)), () -> {
-                Instances.setSelectedInstance(other);
-                show(0);
-            });
-            recent.addView(tile);
-            BcAnim.enter(tile, BcAnim.RISE, 90 + 60 * shown++);
+
+        LinearLayout actions = row();
+        String[] names = {"Mods", "Settings", "Share log", "Tools"};
+        Runnable[] runs = {() -> { if (i != null) manage(i, 0); else show(1); }, () -> show(5),
+                () -> Tools.shareLog(requireContext()), this::more};
+        for (int n = 0; n < 4; n++) {
+            TextView t = chip(names[n], false, runs[n]);
+            t.setBackground(BcStyle.panel(requireContext(), false));
+            t.setTextColor(WHITE);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(42), 1);
+            p.setMargins(dp(3), dp(3), dp(3), dp(3));
+            actions.addView(t, p);
         }
-        recent.addView(chip("+ New", false, () -> createDialog(null)));
-        scroll.addView(recent);
-        mContent.addView(scroll);
+        mContent.addView(actions);
     }
 
     private void more() {
@@ -186,43 +233,94 @@ public class MainMenuFragment extends Fragment {
     private void instances() throws Exception {
         Instances.loadDisplay();
         LinearLayout head = row();
-        head.addView(text("Instances", 20, WHITE), new LinearLayout.LayoutParams(0, -2, 1));
-        head.addView(button("+ New instance", BcStyle.accent(), WHITE, () -> createDialog(null)));
+        head.addView(text("Profiles", 24, WHITE), new LinearLayout.LayoutParams(0, -2, 1));
+        head.addView(button("+ New instance", BcStyle.accent(), 0xFF06210F, () -> createDialog(null)));
         mContent.addView(head);
         Instance selected = Instances.loadSelectedInstance();
         LinearLayout list = list();
+        LinearLayout line = null;
+        int n = 0;
         for (Instance i : Instances.loadAllInstances()) {
-            boolean active = selected != null && selected.versionId != null && selected.versionId.equals(i.versionId)
-                    && name(selected).equals(name(i));
-            LinearLayout card = card(active);
-            LinearLayout labels = column();
-            labels.addView(text(name(i), 15, WHITE));
-            labels.addView(text(BcContent.loader(i) + " · " + i.versionId, 11, GREY));
-            card.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
-            card.addView(chip("Content", false, () -> manage(i, 0)));
-            card.addView(chip("Folder", false, () -> Tools.openPath(requireContext(), i.getGameDirectory(), false)));
-            card.addView(chip("Edit", false, () -> {
-                Instances.setSelectedInstance(i);
-                Tools.swapFragment(requireActivity(), InstanceEditorFragment.class, InstanceEditorFragment.TAG, null);
-            }));
-            card.addView(chip("Delete", false, () -> confirm("Delete " + name(i) + "?", () -> {
-                try {
-                    Instances.removeInstance(i);
-                } catch (Exception e) {
-                    toast(e.getMessage());
-                }
-                show(1);
-            })));
-            card.addView(button("▶", BcStyle.accent(), WHITE, () -> {
-                Instances.setSelectedInstance(i);
-                ExtraCore.setValue(ExtraConstants.LAUNCH_GAME, true);
-            }));
-            card.setOnClickListener(v -> {
-                Instances.setSelectedInstance(i);
-                show(1);
-            });
-            list.addView(card);
+            if (n % 4 == 0) list.addView(line = row());
+            boolean active = selected != null && name(selected).equals(name(i))
+                    && String.valueOf(selected.versionId).equals(String.valueOf(i.versionId));
+            View card = profile(i, active);
+            LinearLayout.LayoutParams p = new LinearLayout.LayoutParams(0, dp(112), 1);
+            p.setMargins(dp(4), dp(4), dp(4), dp(4));
+            line.addView(card, p);
+            BcAnim.enter(card, BcAnim.SCALE, 45L * n++);
         }
+        while (line != null && line.getChildCount() < 4)
+            line.addView(new View(getContext()), new LinearLayout.LayoutParams(0, 1, 1));
+    }
+
+    private View profile(Instance i, boolean active) {
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("1\\.\\d+(\\.\\d+)?").matcher(String.valueOf(i.versionId));
+        String found = null;
+        while (m.find()) found = m.group();
+        final String version = found;
+
+        android.widget.FrameLayout card = new android.widget.FrameLayout(requireContext());
+        card.setBackground(shape(CARD, 0));
+        card.setClipToOutline(true);
+        ImageView art = new ImageView(getContext());
+        art.setScaleType(ImageView.ScaleType.CENTER_CROP);
+        java.io.File cached = version == null ? null : com.banglaclient.app.ui.BcMojang.file(version);
+        try (InputStream in = cached != null && cached.isFile() ? new java.io.FileInputStream(cached)
+                : requireContext().getAssets().open("backgrounds/overworld.webp")) {
+            BitmapFactory.Options o = new BitmapFactory.Options();
+            o.inSampleSize = 2;
+            art.setImageBitmap(BitmapFactory.decodeStream(in, null, o));
+        } catch (Exception ignored) {
+            // The glass card shows through
+        }
+        card.addView(art, new android.widget.FrameLayout.LayoutParams(-1, -1));
+
+        TextView label = text(name(i) + "\n" + i.versionId + "   ▶", 12, WHITE);
+        label.setPadding(dp(8), dp(4), dp(8), dp(4));
+        label.setBackgroundColor(0xB3101218);
+        label.setMaxLines(2);
+        card.addView(label, new android.widget.FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM));
+        if (active) {
+            GradientDrawable ring = shape(0, 0);
+            ring.setStroke(dp(2), BcStyle.accent());
+            card.setForeground(ring);
+        }
+        label.setOnClickListener(v -> {
+            Instances.setSelectedInstance(i);
+            ExtraCore.setValue(ExtraConstants.LAUNCH_GAME, true);
+        });
+        card.setOnClickListener(v -> {
+            Instances.setSelectedInstance(i);
+            if (version != null && !com.banglaclient.app.ui.BcMojang.file(version).isFile()) {
+                toast("Getting the " + version + " background");
+                com.banglaclient.app.ui.BcMojang.fetch(version, () -> card.post(() -> {
+                    if (isAdded() && sTab == 1) show(1);
+                }));
+            }
+            show(1);
+        });
+        card.setOnLongClickListener(v -> {
+            String[] items = {"Content", "Open folder", "Edit", "Delete"};
+            dialog(name(i)).setItems(items, (d, w) -> {
+                if (w == 0) manage(i, 0);
+                else if (w == 1) Tools.openPath(requireContext(), i.getGameDirectory(), false);
+                else if (w == 2) {
+                    Instances.setSelectedInstance(i);
+                    Tools.swapFragment(requireActivity(), InstanceEditorFragment.class, InstanceEditorFragment.TAG, null);
+                } else confirm("Delete " + name(i) + "?", () -> {
+                    try {
+                        Instances.removeInstance(i);
+                    } catch (Exception e) {
+                        toast(e.getMessage());
+                    }
+                    show(1);
+                });
+            }).show();
+            return true;
+        });
+        BcAnim.press(card);
+        return card;
     }
 
     private List<String> releases() {
@@ -592,6 +690,7 @@ public class MainMenuFragment extends Fragment {
     private void style() {
         LinearLayout list = list();
         list.addView(text("Background", 18, WHITE));
+        list.addView(chip("Original Minecraft (matches your version)", "mc:auto".equals(BcStyle.background()), () -> setBackground("mc:auto")));
         HorizontalScrollView scroll = new HorizontalScrollView(getContext());
         LinearLayout tiles = row();
         for (String art : new String[]{"overworld", "sunset", "cherry", "snow", "nether", "end"}) {
