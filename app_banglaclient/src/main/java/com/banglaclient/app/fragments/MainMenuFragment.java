@@ -531,8 +531,8 @@ public class MainMenuFragment extends Fragment {
         description.setMaxLines(2);
         labels.addView(description);
         card.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
-        card.addView(text(p.downloads >= 1000000 ? p.downloads / 1000000 + "M  " : p.downloads / 1000 + "K  ", 11, GREY));
-        card.addView(button("Install", BcStyle.accent(), WHITE, () -> {
+        card.addView(text(p.downloads >= 1000000 ? String.format(java.util.Locale.US, "%.1fM  ", p.downloads / 1e6) : p.downloads / 1000 + "K  ", 11, GREY));
+        card.addView(button("⤓  Install", CARD, WHITE, () -> {
             if (kind == 3) modpack(p, curse, key);
             else pickInstance(p, curse, key, kind);
         }));
@@ -567,16 +567,21 @@ public class MainMenuFragment extends Fragment {
     private void accounts() throws Exception {
         LinearLayout head = row();
         LinearLayout titles = column();
-        titles.addView(text("Player Accounts", 20, WHITE));
+        titles.addView(text("Player Accounts", 26, WHITE));
         titles.addView(text("Microsoft accounts and offline profiles in one place.", 12, GREY));
         head.addView(titles, new LinearLayout.LayoutParams(0, -2, 1));
-        head.addView(button("+ Add Account", BcStyle.accent(), WHITE, this::addAccount));
+        head.addView(button("+ Add Account", BcStyle.accent(), 0xFF06210F, this::addAccount));
         mContent.addView(head);
         LinearLayout list = list();
         Account current = Accounts.getCurrent();
+        LinearLayout line = null;
+        int n = 0;
         for (Account a : Accounts.load().accounts) {
             boolean active = current != null && current.username.equals(a.username) && current.authType == a.authType;
             LinearLayout card = card(active);
+            card.setOrientation(LinearLayout.VERTICAL);
+            LinearLayout top = row();
+            LinearLayout buttons = row();
             ImageView face = new ImageView(getContext());
             Bitmap skin = a.getSkinFace();
             if (a.isLocal() && BcSkins.skin(a.username).isFile()) {
@@ -585,15 +590,17 @@ public class MainMenuFragment extends Fragment {
             }
             if (skin != null) face.setImageBitmap(skin);
             else face.setImageResource(R.drawable.bc_logo);
-            card.addView(face, new LinearLayout.LayoutParams(dp(42), dp(42)));
+            top.addView(face, new LinearLayout.LayoutParams(dp(42), dp(42)));
             LinearLayout labels = column();
             labels.setPadding(dp(10), 0, 0, 0);
             labels.addView(text(a.username, 15, WHITE));
             labels.addView(text(a.isLocal() ? "Cracked / Offline" : "Premium", 11, a.isLocal() ? GREY : 0xFF32C864));
-            card.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
-            if (active) card.addView(text("✓  ", 18, BcStyle.accent()));
-            card.addView(chip("Skin & Cape", false, () -> wardrobe(a)));
-            card.addView(chip("Delete", false, () -> confirm("Remove " + a.username + "?", () -> {
+            top.addView(labels, new LinearLayout.LayoutParams(0, -2, 1));
+            if (active) top.addView(text("✓  ", 18, BcStyle.accent()));
+            card.addView(top);
+            card.addView(buttons);
+            buttons.addView(chip("Skin & Cape", false, () -> wardrobe(a)));
+            buttons.addView(chip("Delete", false, () -> confirm("Remove " + a.username + "?", () -> {
                 Accounts.delete(a);
                 show(3);
             })));
@@ -601,9 +608,25 @@ public class MainMenuFragment extends Fragment {
                 Accounts.setCurrent(a);
                 show(3);
             });
-            list.addView(card);
+            if (n % 2 == 0) list.addView(line = row());
+            LinearLayout.LayoutParams half = new LinearLayout.LayoutParams(0, -2, 1);
+            half.setMargins(dp(4), dp(4), dp(4), dp(4));
+            line.addView(card, half);
+            BcAnim.enter(card, BcAnim.FROM_LEFT, 60L * n++);
             BcAnim.enter(card, BcAnim.RISE, 70L * list.getChildCount());
         }
+        TextView add = text("+\nADD ACCOUNT", 15, GREY);
+        add.setGravity(Gravity.CENTER);
+        GradientDrawable dash = shape(CARD, 0);
+        dash.setStroke(dp(1), GREY, dp(6), dp(4));
+        add.setBackground(dash);
+        add.setOnClickListener(v -> addAccount());
+        BcAnim.press(add);
+        if (n % 2 == 0) list.addView(line = row());
+        LinearLayout.LayoutParams cell = new LinearLayout.LayoutParams(0, dp(100), 1);
+        cell.setMargins(dp(4), dp(4), dp(4), dp(4));
+        line.addView(add, cell);
+        if (n % 2 == 0) line.addView(new View(getContext()), new LinearLayout.LayoutParams(0, 1, 1));
         list.addView(chip("+  ADD ACCOUNT", false, this::addAccount));
     }
 
